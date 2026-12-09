@@ -23,6 +23,9 @@ class RestApi
 
     protected $password;
 
+    /** @var ?string */
+    protected $token;
+
     protected $curl;
 
     protected $apiName = 'api';
@@ -36,10 +39,16 @@ class RestApi
 
     protected $proxy;
 
-    public function __construct($baseUrl, $username, $password, ?string $proxy)
-    {
+    public function __construct(
+        $baseUrl,
+        $username = null,
+        $password = null,
+        ?string $proxy = null,
+        ?string $token = null
+    ) {
         $this->username = $username;
         $this->password = $password;
+        $this->token = $token !== null ? \trim($token) : null;
         $this->baseUrlForLink = $baseUrl;
         $this->baseUrl = \rtrim($baseUrl, '/') . '/rest';
         $this->proxy = $proxy;
@@ -68,8 +77,15 @@ class RestApi
         $user = $config->get('api', 'username');
         $pass = $config->get('api', 'password');
         $proxy = $config->get('api', 'proxy');
+        $token = $config->get('api', 'token');
 
-        $api = new static($url, $user, $pass, $proxy);
+        $api = new static(
+            $url,
+            $user,
+            $pass,
+            \is_string($proxy) ? $proxy : null,
+            \is_string($token) ? $token : null
+        );
 
         return $api;
     }
@@ -442,11 +458,8 @@ class RestApi
      */
     protected function request($method, $url, $body = null)
     {
-        $auth = \sprintf('%s:%s', $this->username, $this->password);
-
         $opts = [
             CURLOPT_URL            => $this->url($url),
-            CURLOPT_USERPWD        => $auth,
             CURLOPT_CUSTOMREQUEST  => \strtoupper($method),
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_CONNECTTIMEOUT => 3,
@@ -459,6 +472,12 @@ class RestApi
         $headers = [
             'User-Agent: IcingaWeb2-Jira/v1.0',
         ];
+
+        if ($this->token !== null && $this->token !== '') {
+            $headers[] = 'Authorization: Bearer ' . $this->token;
+        } else {
+            $opts[CURLOPT_USERPWD] = \sprintf('%s:%s', $this->username, $this->password);
+        }
 
         $headers[] = 'Accept: application/json';
 
