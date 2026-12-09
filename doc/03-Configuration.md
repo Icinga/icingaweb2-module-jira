@@ -26,6 +26,8 @@ host = "jira.example.com"
 ; scheme = "https"
 username = "icinga"
 password = "password"
+; Or use a Bearer token / Personal Access Token instead of username and password:
+; token = "your-bearer-token"
 
 [ui]
 ; default_project = "SO"
@@ -39,9 +41,12 @@ password = "password"
 url = "https://icinga.example.com/icingaweb2"
 ```
 
-The `port` and `path` settings are optional, protocol is always HTTPS. The
-given user needs permissions to create (and show) issues in at least one Jira
-project.
+The `port` and `path` settings are optional, protocol is always HTTPS. You can
+authenticate either with `username` and `password` (Basic authentication) or
+with `token` (Bearer token / Personal Access Token, sent via the
+`Authorization: Bearer` header). If `token` is configured, it takes precedence
+over `username` and `password`. The authenticated user needs permissions to
+create (and show) issues in at least one Jira project.
 
 If you want to have links pointing back to your Icinga Installation in your
 Jira issues, you need to fill the `url` setting.

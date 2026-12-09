@@ -73,22 +73,52 @@ class ConfigForm extends CompatForm
         );
 
         $this->addElement(
-            'text',
-            'username',
+            'select',
+            'auth_type',
             [
-                'label'    => $this->translate('Username'),
-                'required' => true,
+                'class'       => 'autosubmit',
+                'label'       => $this->translate('Authentication Type'),
+                'description' => $this->translate('Method used to authenticate with the Jira API'),
+                'required'    => true,
+                'options'     => [
+                    'basic'  => $this->translate('Username / Password'),
+                    'bearer' => $this->translate('Bearer Token')
+                ],
+                'value'       => 'basic'
             ]
         );
 
-        $this->addElement(
-            'password',
-            'password',
-            [
-                'label'    => $this->translate('Password'),
-                'required' => true,
-            ]
-        );
+        if ($this->getValue('auth_type') === 'bearer') {
+            $this->addElement(
+                'password',
+                'token',
+                [
+                    'label'       => $this->translate('Bearer Token'),
+                    'description' => $this->translate(
+                        'Personal Access Token or Bearer token used to authenticate with Jira'
+                    ),
+                    'required'    => true
+                ]
+            );
+        } else {
+            $this->addElement(
+                'text',
+                'username',
+                [
+                    'label'    => $this->translate('Username'),
+                    'required' => true,
+                ]
+            );
+
+            $this->addElement(
+                'password',
+                'password',
+                [
+                    'label'    => $this->translate('Password'),
+                    'required' => true,
+                ]
+            );
+        }
 
         // Fieldset for deployment type
         $deployment = (new FieldsetElement(
@@ -118,12 +148,21 @@ class ConfigForm extends CompatForm
                 'validators'    => [
                     'Callback' => function ($value, $validator) use ($apiValues) {
                         /** @var CallbackValidator $validator */
-                        $password = $this->getValue('password');
-                        if ($password !== null) {
-                            $apiValues['username'] = $this->getValue('username');
-                            $apiValues['password'] = $password;
-                            Config::module('jira')
-                                ->setSection('api', $apiValues);
+                        if ($this->getValue('auth_type') === 'bearer') {
+                            $token = $this->getValue('token');
+                            if ($token !== null && is_array($apiValues)) {
+                                $apiValues['token'] = $token;
+                                Config::module('jira')
+                                    ->setSection('api', $apiValues);
+                            }
+                        } else {
+                            $password = $this->getValue('password');
+                            if ($password !== null) {
+                                $apiValues['username'] = $this->getValue('username');
+                                $apiValues['password'] = $password;
+                                Config::module('jira')
+                                    ->setSection('api', $apiValues);
+                            }
                         }
 
                         try {
@@ -275,17 +314,28 @@ class ConfigForm extends CompatForm
     /**
      * Get the values for all but ignored elements
      *
-     * Username and Password are treated as elements under api fieldset
+     * Authentication credentials are treated as elements under api fieldset
      *
      * @return array Values as name-value pairs
      */
     public function getValues()
     {
         $values = parent::getValues();
-        $values['api']['username'] = $values['username'];
-        $values['api']['password'] = $values['password'];
+        if (! isset($values['api']) || ! is_array($values['api'])) {
+            $values['api'] = [];
+        }
 
-        unset($values['username'], $values['password']);
+        if (($values['auth_type'] ?? 'basic') === 'bearer') {
+            $values['api']['token'] = $values['token'] ?? null;
+            $values['api']['username'] = null;
+            $values['api']['password'] = null;
+        } else {
+            $values['api']['username'] = $values['username'] ?? null;
+            $values['api']['password'] = $values['password'] ?? null;
+            $values['api']['token'] = null;
+        }
+
+        unset($values['auth_type'], $values['username'], $values['password'], $values['token']);
 
         return $values;
     }
@@ -293,7 +343,7 @@ class ConfigForm extends CompatForm
     /**
      * Populate values of registered elements of ConfigForm
      *
-     * Username and Password are separated from api section
+     * Authentication credentials are separated from api section
      *
      * @param $values
      *
@@ -305,14 +355,23 @@ class ConfigForm extends CompatForm
             $values = $values->toArray();
         }
 
-        if (isset($values['api'])) {
+        if (isset($values['api']) && is_array($values['api'])) {
             $api = $values['api'];
 
-            $values['username'] = $api['username'] ?? $values['username'];
-            $values['password'] = $api['password'] ?? $values['password'];
+            if (isset($api['username'])) {
+                $values['username'] = $api['username'];
+            }
+            if (isset($api['password'])) {
+                $values['password'] = $api['password'];
+            }
+            if (isset($api['token'])) {
+                $values['token'] = $api['token'];
+            }
+            if (! isset($values['auth_type'])) {
+                $values['auth_type'] = isset($api['token']) && $api['token'] !== '' ? 'bearer' : 'basic';
+            }
 
-            unset($api['username']);
-            unset($api['password']);
+            unset($api['username'], $api['password'], $api['token']);
 
             $values['api'] = $api;
         }
