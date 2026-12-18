@@ -219,7 +219,7 @@ class RestApi
         $keyField = $config->get('key_fields', 'icingaKey', 'icingaKey');
 
         if ($host === null) {
-            $query .= ' AND ' . $keyField . ' ~ "BEGIN*"';
+            $query .= ' AND ' . "'" . $keyField . "'" . ' ~ "BEGIN*"';
         } else {
             $icingaKey = static::makeIcingaKey($host, $service);
 
